@@ -859,41 +859,21 @@
     set(0); onS();
   })();
 
-  /* Projetos no ar: estúdio interativo */
+  /* Projetos no ar: apresentação dos 6 projetos */
   (function () {
-    var studio = $('#studio'); if (!studio) return;
-    var stage = $('#reelStage'), items = $$('.reel-item', studio);
+    var show = $('#studio'); if (!show) return;
+    var stage = $('#reelStage'), items = $$('.reel-item', show);
     var word = $('.stage__word', stage), lapImg = $('.laptop__img', stage), phImg = $('.phone__img', stage), chips = $('.stage__chips', stage);
-    var nameEl = $('#stName'), tagEl = $('#stTag'), link = $('#stLink'), stateEl = $('#stState');
-    var area = $('#tlArea'), head = $('#tlPlayhead'), tc = $('#tlTc');
+    var nameEl = $('#stName'), tagEl = $('#stTag'), link = $('#stLink'), playBtn = $('[data-act="play"]', show);
     var scenes = items.map(function (b) {
       return { slug: b.dataset.slug, name: b.dataset.name, word: b.dataset.word, tag: b.dataset.tag, url: b.dataset.url, c: b.dataset.c, ink: b.dataset.ink, chips: b.dataset.chips.split('|'), mobile: b.dataset.mobile === '1' };
     });
-    var N = scenes.length, DUR = 3800, TOTAL = N * DUR;
-    var t = 0, cur = -1, speed = 1, userPaused = reduce, visible = false, scrubbing = false, last = 0, raf = null, colorOverride = null;
+    var N = scenes.length, DUR = 4500, TOTAL = N * DUR;
+    var t = 0, cur = -1, userPaused = reduce, visible = false, last = 0, raf = null;
     function src(sc, k) { return 'assets/img/sites/' + sc.slug + '-' + k + '.webp'; }
-    function pad(n) { return (n < 10 ? '0' : '') + n; }
-    function fmt(ms) { var s = Math.floor(ms / 1000), f = Math.floor((ms % 1000) / 1000 * 30); return pad(Math.floor(s / 60)) + ':' + pad(s % 60) + ':' + pad(f); }
-    $('#tlTotal').textContent = fmt(TOTAL);
-    area.setAttribute('aria-valuemax', Math.round(TOTAL / 1000));
-
-    // trilhas da linha do tempo
-    var ruler = $('#tlRuler'), vid = $('#tlVideo'), txt = $('#tlText'), wave = $('#tlWave');
-    for (var sec = 0; sec <= TOTAL / 1000; sec += 10) { var sp = document.createElement('span'); sp.style.left = (sec * 1000 / TOTAL * 100) + '%'; sp.textContent = pad(Math.floor(sec / 60)) + ':' + pad(sec % 60); ruler.appendChild(sp); }
-    vid.innerHTML = scenes.map(function (sc) { return '<div class="tl__clip" style="--c:' + sc.c + ';--th:url(' + new URL(src(sc, 'thumb'), location.href).href + ')"><span>' + esc(sc.name) + '</span></div>'; }).join('');
-    txt.innerHTML = scenes.map(function (sc) { return '<div class="tl__text">' + esc(sc.word) + '</div>'; }).join('');
-    var bars = '', seed = 7; for (var i = 0; i < 240; i++) { seed = (seed * 9301 + 49297) % 233280; var h = 4 + (seed / 233280) * 22 * (0.55 + 0.45 * Math.abs(Math.sin(i / 9))); bars += '<rect x="' + (i * 5) + '" y="' + (15 - h / 2) + '" width="3" height="' + h.toFixed(1) + '" rx="1"/>'; }
-    wave.innerHTML = '<svg viewBox="0 0 1200 30" preserveAspectRatio="none">' + bars + '</svg>';
-    var clips = $$('.tl__clip', vid);
-
-    function applyColor(sc) {
-      if (!sc) return;
-      var c = colorOverride || sc.c, ink = colorOverride ? (colorOverride === '#F59E0B' ? '#0B1120' : '#FFFFFF') : sc.ink;
-      stage.style.setProperty('--c', c); stage.style.setProperty('--ink', ink);
-    }
     function scene(i, cut) {
       cur = i; var sc = scenes[i];
-      applyColor(sc);
+      stage.style.setProperty('--c', sc.c); stage.style.setProperty('--ink', sc.ink);
       word.textContent = sc.word;
       lapImg.src = src(sc, 'desktop');
       if (sc.mobile) phImg.src = src(sc, 'mobile');
@@ -901,80 +881,96 @@
       chips.innerHTML = sc.chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('');
       nameEl.textContent = sc.name; tagEl.textContent = sc.tag;
       link.hidden = !sc.url; if (sc.url) link.href = sc.url;
-      items.forEach(function (b, k) { if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
-      clips.forEach(function (c, k) { c.classList.toggle('is-on', k === i); });
+      items.forEach(function (b, k) { if (k === i) b.setAttribute('aria-current', 'true'); else { b.removeAttribute('aria-current'); b.style.setProperty('--p', 0); } });
       if (cut) { stage.classList.remove('is-cut'); void stage.offsetWidth; stage.classList.add('is-cut'); }
-      var nx = scenes[(i + 1) % N]; var im = new Image(); im.src = src(nx, 'desktop');
+      var im = new Image(); im.src = src(scenes[(i + 1) % N], 'desktop');
     }
     function render() {
       if (!isFinite(t) || t < 0) t = 0;
       var i = Math.max(0, Math.min(N - 1, Math.floor(t / DUR))), local = (t - i * DUR) / DUR;
       if (i !== cur) scene(i, true);
-      head.style.left = (t / TOTAL * 100) + '%';
       lapImg.style.transform = 'scale(' + (1.02 + 0.08 * local).toFixed(4) + ') translateY(' + (-2.5 * local).toFixed(3) + '%)';
-      tc.textContent = fmt(t);
-      area.setAttribute('aria-valuenow', Math.round(t / 1000));
-      area.setAttribute('aria-valuetext', scenes[i].name + ', ' + Math.round(t / 1000) + ' segundos');
+      items[i].style.setProperty('--p', local.toFixed(3));
     }
-    function running() { return visible && !userPaused && !scrubbing && !document.hidden; }
+    function running() { return visible && !userPaused && !document.hidden; }
     function loop(now) {
       raf = null;
       if (!running()) return;
-      var dt = Math.max(0, Math.min(100, (now || performance.now()) - last)); last = now || performance.now();
-      t = (t + dt * speed) % TOTAL;
+      var dt = Math.max(0, Math.min(100, now - last)); last = now;
+      t = (t + dt) % TOTAL;
       render();
       raf = requestAnimationFrame(loop);
     }
     function kick() {
-      studio.classList.toggle('is-paused', !running() && !scrubbing);
-      stateEl.textContent = userPaused ? 'Pausado' : 'Reproduzindo';
+      show.classList.toggle('is-paused', userPaused);
+      playBtn.setAttribute('aria-pressed', String(userPaused));
+      playBtn.setAttribute('aria-label', userPaused ? 'Continuar apresentação' : 'Pausar apresentação');
       if (running() && !raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
     }
-    function seek(ms) { t = Math.max(0, Math.min(TOTAL - 1, ms)); render(); }
-    function seekScene(i) { seek(((i % N) + N) % N * DUR); }
-    var playBtn = $('[data-act="play"]', studio);
-    function setPaused(p) {
-      userPaused = p; playBtn.setAttribute('aria-pressed', String(p));
-      playBtn.setAttribute('aria-label', p ? 'Reproduzir apresentação' : 'Pausar apresentação'); kick();
-    }
-    playBtn.addEventListener('click', function () { setPaused(!userPaused); });
-    $('[data-act="next"]', studio).addEventListener('click', function () { seekScene(cur + 1); });
-    $('[data-act="prev"]', studio).addEventListener('click', function () { seekScene(t - cur * DUR > 800 ? cur : cur - 1); });
-    items.forEach(function (b, k) { b.addEventListener('click', function () { seekScene(k); }); });
-
-    // arrastar a linha do tempo
-    function xToT(x) { var r = area.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / r.width)) * TOTAL; }
-    area.addEventListener('pointerdown', function (e) {
-      scrubbing = true; studio.classList.add('is-scrub'); area.setPointerCapture(e.pointerId); seek(xToT(e.clientX)); kick();
-    });
-    area.addEventListener('pointermove', function (e) { if (scrubbing) seek(xToT(e.clientX)); });
-    function endScrub() { if (!scrubbing) return; scrubbing = false; studio.classList.remove('is-scrub'); kick(); }
-    area.addEventListener('pointerup', endScrub); area.addEventListener('pointercancel', endScrub);
-    area.addEventListener('keydown', function (e) {
-      var k = e.key, d = null;
-      if (k === 'ArrowRight') d = t + 1000; if (k === 'ArrowLeft') d = t - 1000;
-      if (k === 'PageDown') d = (cur + 1) * DUR; if (k === 'PageUp') d = (cur - 1) * DUR;
-      if (k === 'Home') d = 0; if (k === 'End') d = TOTAL - 1;
-      if (k === ' ') { e.preventDefault(); setPaused(!userPaused); return; }
-      if (d !== null) { e.preventDefault(); seek((d + TOTAL) % TOTAL); }
-    });
-
-    // propriedades
-    function group(sel, fn) {
-      var bs = $$(sel, studio);
-      bs.forEach(function (b) { b.addEventListener('click', function () { bs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); fn(b); }); });
-    }
-    group('[data-dev]', function (b) { stage.classList.remove('dev-laptop', 'dev-phone'); if (b.dataset.dev !== 'both') stage.classList.add('dev-' + b.dataset.dev); });
-    group('[data-col]', function (b) { colorOverride = b.dataset.col === 'auto' ? null : b.dataset.col; applyColor(scenes[Math.max(0, cur)]); });
-    group('[data-speed]', function (b) { speed = parseFloat(b.dataset.speed); });
-    $$('[data-layer]', studio).forEach(function (cb) { cb.addEventListener('change', function () { stage.classList.toggle('hide-' + cb.dataset.layer, !cb.checked); }); });
-
+    function go(i) { t = (((i % N) + N) % N) * DUR; render(); }
+    playBtn.addEventListener('click', function () { userPaused = !userPaused; kick(); });
+    $('[data-act="prev"]', show).addEventListener('click', function () { go(cur - 1); });
+    $('[data-act="next"]', show).addEventListener('click', function () { go(cur + 1); });
+    items.forEach(function (b, k) { b.addEventListener('click', function () { go(k); }); });
     document.addEventListener('visibilitychange', kick);
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (en) { visible = en[0].isIntersecting; kick(); }, { threshold: 0.35 }).observe(stage);
     } else { visible = true; }
-    setPaused(userPaused);
-    render();
+    render(); kick();
+  })();
+
+  /* ---------- Vídeo "Por que ter um site": versão por tela, prévia muda, play com som, capítulos e final ---------- */
+  (function () {
+    var v = document.getElementById('explicaVideo');
+    var box = document.getElementById('vplayer');
+    if (!v || !box) return;
+    var playBtn = document.getElementById('vplayPlay'), end = document.getElementById('vplayEnd'), replay = document.getElementById('vplayReplay');
+    var chaps = $$('.vchap button');
+    chaps.forEach(function (b) { b.appendChild(document.createElement('i')); });
+    var base = v.dataset.base, cur = null, armed = false, visible = false;
+    var saveData = navigator.connection && navigator.connection.saveData;
+    var mqCel = window.matchMedia('(max-width: 640px)'), mqTab = window.matchMedia('(max-width: 1024px)');
+    function state(s) { box.dataset.state = s; end.hidden = s !== 'ended'; }
+    function pick() { return mqCel.matches ? 'celular' : mqTab.matches ? 'tablet' : 'computador'; }
+    function load() {
+      var f = pick(); if (f === cur) return;
+      var t = v.currentTime || 0, playing = !v.paused;
+      cur = f;
+      v.poster = base + '-' + f + '.webp';
+      v.src = base + '-' + f + '.mp4';
+      if (t || playing) { v.addEventListener('loadedmetadata', function once() { v.removeEventListener('loadedmetadata', once); v.currentTime = t; if (playing) v.play().catch(function () {}); }); }
+      v.load();
+    }
+    function preview() {
+      if (reduce || saveData || box.dataset.state !== 'idle') return;
+      if (visible) v.play().catch(function () {}); else v.pause();
+    }
+    function watch(t) {
+      v.muted = false; v.loop = false; v.controls = true;
+      v.currentTime = t || 0;
+      state('playing');
+      v.play().catch(function () {});
+      v.focus({ preventScroll: true });
+    }
+    playBtn.addEventListener('click', function () { watch(0); });
+    replay.addEventListener('click', function () { watch(0); });
+    chaps.forEach(function (b) { b.addEventListener('click', function () { watch(parseFloat(b.dataset.t)); }); });
+    v.addEventListener('ended', function () { if (box.dataset.state === 'playing') { v.controls = false; state('ended'); chaps.forEach(function (b) { b.removeAttribute('aria-current'); b.style.setProperty('--p', 1); }); replay.focus({ preventScroll: true }); } });
+    v.addEventListener('timeupdate', function () {
+      if (box.dataset.state !== 'playing') return;
+      var t = v.currentTime;
+      chaps.forEach(function (b, i) {
+        var a = parseFloat(b.dataset.t), z = chaps[i + 1] ? parseFloat(chaps[i + 1].dataset.t) : (v.duration || 25);
+        var on = t >= a && t < z;
+        if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+        b.style.setProperty('--p', on ? Math.min(1, (t - a) / (z - a)).toFixed(3) : (t >= z ? 1 : 0));
+      });
+    });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (en) { if (en[0].isIntersecting && !armed) { armed = true; load(); } }, { rootMargin: '600px 0px' }).observe(box);
+      new IntersectionObserver(function (en) { visible = en[0].isIntersecting; preview(); if (!visible && box.dataset.state === 'playing') v.pause(); }, { threshold: 0.4 }).observe(box);
+    } else { armed = true; load(); }
+    [mqCel, mqTab].forEach(function (mq) { var fn = function () { if (armed) load(); }; if (mq.addEventListener) mq.addEventListener('change', fn); else mq.addListener(fn); });
   })();
 
   /* ---------- Link ativo no menu ---------- */
