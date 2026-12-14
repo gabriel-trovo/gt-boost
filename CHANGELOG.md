@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — 14/12/2026
+### Adicionado
+- Seção "Por que ter um site, em 25 segundos" (#por-que), entre Projetos no ar e Como funciona: vídeo narrado em motion com três versões (computador 16:9, tablet 3:4, celular 9:16) escolhidas pela largura da tela.
+- Player próprio: prévia sem som quando a seção aparece, botão "Assistir com som", capítulos (O cliente procura, O problema, A virada, A GT Boost) com barra de progresso, e tela final com "Montar meu site" e "Assistir de novo". Legenda .vtt e narração em texto. Sem prévia com movimento reduzido ou economia de dados.
+- `.htaccess`: tipos MIME e cache para .mp4 e .vtt.
+### Alterado
+- "Projetos no ar" deixou de ser um editor de vídeo: agora é uma apresentação com os 6 projetos principais (Ever, Hapvida, Reis do Negócio, Porto, Blue, Luca), com avanço automático, setas, pausa e miniaturas com barra de progresso.
+### Testes
+- Lighthouse mobile 94–95/100/100/100, desktop 100/100/100/100. Sem rolagem horizontal em 390 px, sem erros de console.
+
 ## 0.4.0 — 11/12/2026
 ### Alterado
 - Nova ordem da página: hero → **Monte seu site** (2ª seção) → faixa cinética → **Planos** → Projetos no ar → Como funciona → diferenciais → modelos por segmento → segmentos → SEO → laboratório → domínio → FAQ → CTA final.
